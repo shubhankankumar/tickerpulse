@@ -72,6 +72,8 @@ curl "localhost:8787/__scheduled"
 
 It fits in Cloudflare's free plan. The cron writes to KV 96 times a day, and the free limit is 1,000.
 
+Pushes to `main` deploy automatically (Cloudflare Workers Builds runs `npx wrangler deploy`). The steps below are for a first-time setup.
+
 ```sh
 npx wrangler login
 npx wrangler kv namespace create SNAP
