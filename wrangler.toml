@@ -10,5 +10,10 @@ binding = "SNAP"
 id = "c742459b82ad419fbc11fc48c8890b34" # from: npx wrangler kv namespace create SNAP
 
 # Workers Logs: keeps console output and errors searchable in the dashboard (free plan: 200,000 events/day; this uses ~200).
+# Server-side visitor count (see src/visits.js). Query with the Analytics Engine SQL API.
+[[analytics_engine_datasets]]
+binding = "VISITS"
+dataset = "tickerpulse_visits"
+
 [observability]
 enabled = true
