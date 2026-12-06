@@ -3,7 +3,9 @@ main = "src/worker.js"
 compatibility_date = "2025-09-01"
 
 [triggers]
-crons = ["*/15 * * * *"] # every run writes KV once; free plan allows 1,000 writes/day per account
+crons = ["7-59/15 * * * *"] # every run writes KV once; free plan allows 1,000 writes/day per account
+# Minutes 7/22/37/52, not 0/15/30/45: ApeWisdom recomputes its ranking just before :00 and :30, and a run then
+# sees pages from two different rankings ("duplicate ticker ...; list shifted mid-fetch").
 
 [[kv_namespaces]]
 binding = "SNAP"
