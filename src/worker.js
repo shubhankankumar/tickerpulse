@@ -24,14 +24,17 @@ async function load(env) {
 export default {
   async scheduled(_event, env) {
     // A failed run keeps the previous snapshot; the page shows a staleness warning if it persists.
-    // Most failures are transient (ApeWisdom hiccups, or ranks shifting between page fetches), so retry once.
-    try {
-      await refresh(env);
-    } catch (e) {
-      console.warn('refresh failed, retrying in 5 s:', e.message);
-      await new Promise((r) => setTimeout(r, 5000));
-      await refresh(env); // a second failure still shows up as an error in the dashboard
+    // Most failures are transient (ApeWisdom hiccups, or ranks shifting while it recomputes), so retry twice,
+    // spaced out enough to get past a recompute. Waiting costs no CPU time.
+    for (const wait of [20_000, 60_000]) {
+      try {
+        return await refresh(env);
+      } catch (e) {
+        console.warn(`refresh failed, retrying in ${wait / 1000} s:`, e.message);
+        await new Promise((r) => setTimeout(r, wait));
+      }
     }
+    await refresh(env); // a third failure still shows up as an error in the dashboard
   },
 
   async fetch(req, env, ctx) {
