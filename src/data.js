@@ -9,6 +9,7 @@
 const API = 'https://apewisdom.io/api/v1.0/filter/all-stocks/page/';
 const MAX_PAGES = 40; // Workers allow 50 subrequests per invocation
 export const MIN_PCT_BASE = 10;
+const MAX_DUPES = 5; // tolerated page-boundary duplicates per snapshot
 
 const ENTITIES = { __proto__: null, amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -59,15 +60,21 @@ export function buildSnapshot(pages, now) {
   });
   if (raw.length === 0) throw new Error('upstream returned an empty list');
   if (raw.length !== pages[0].count) throw new Error(`expected ${pages[0].count} rows, got ${raw.length}`);
-  const seen = new Set();
+  // A stock that moves across a page boundary between fetches shows up twice (and its neighbour goes missing).
+  // That happens most runs, so drop the second copy and renumber; many duplicates means a full recompute, so reject.
+  const seen = new Set(), clean = [];
   raw.forEach((r, i) => {
     if (r?.rank !== i + 1) throw new Error(`rank ${i + 1} out of order (got ${r?.rank}); list shifted mid-fetch`);
-    if (seen.has(r.ticker)) throw new Error(`duplicate ticker ${r.ticker}; list shifted mid-fetch`);
+    if (seen.has(r.ticker)) return;
     seen.add(r.ticker);
+    clean.push(clean.length === i ? r : { ...r, rank: clean.length + 1 });
   });
+  const dupes = raw.length - clean.length;
+  if (dupes > MAX_DUPES) throw new Error(`${dupes} duplicate tickers; list shifted mid-fetch`);
+  if (dupes) console.warn(`dropped ${dupes} duplicate ticker(s) from a mid-fetch shift`);
 
   const rows = [];
-  for (const r of raw) {
+  for (const r of clean) {
     try {
       rows.push(toRow(r));
     } catch (e) {
