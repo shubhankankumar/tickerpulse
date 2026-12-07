@@ -1,0 +1,36 @@
+# Hourly uptime check for all the sites. A failed run makes GitHub email the account (Settings > Notifications >
+# Actions: failed workflows). Free: public repos get unlimited Actions minutes.
+# The URLs live in the SITES secret (space-separated), so they never show in these public logs; sites are reported
+# by their position in that list. Render is not checked directly: waking it hourly would burn its free hours,
+# and the stocker page in the list already covers what visitors see.
+# Note: GitHub pauses scheduled workflows after 60 days with no commits to the repo (Dependabot merges count).
+name: uptime
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: uptime
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITES: ${{ secrets.SITES }}
+    steps:
+      - name: Every site answers 200
+        run: |
+          [ -n "$SITES" ] || { echo "::error::SITES secret is empty"; exit 1; }
+          fail=0; i=0
+          for u in $SITES; do
+            i=$((i + 1))
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 --retry 2 --retry-delay 20 --retry-all-errors "$u" || true)
+            if [ "$code" = 200 ]; then echo "site $i: ok"; else echo "::error::site $i answered $code"; fail=1; fi
+          done
+          exit $fail
+      - name: TickerPulse data is fresh
+        if: ${{ !cancelled() }}
+        run: |
+          # The cron refreshes every 15 min with two retries; older than 50 min means at least 3 runs failed in a row.
+          curl -sf -m 30 --retry 2 https://tickerpulse.onlyshubh.workers.dev/data.json \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=(Date.now()-JSON.parse(s).t)/60e3;console.log(`snapshot age: ${m.toFixed(0)} min`);if(!(m<50)){console.log(`::error::TickerPulse data is ${m.toFixed(0)} min old`);process.exit(1)}})'
