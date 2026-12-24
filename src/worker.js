@@ -2,6 +2,7 @@ import page from './index.html';
 import robots from './robots.txt';
 import { fetchSnapshot, embed, csp } from './data.js';
 import { countVisit } from './visits.js';
+import { httpsRedirect } from './https.js';
 
 let policy; // computed once per isolate from the page's inline blocks
 
@@ -38,6 +39,8 @@ export default {
   },
 
   async fetch(req, env, ctx) {
+    const redirect = httpsRedirect(req);
+    if (redirect) return redirect;
     const { pathname } = new URL(req.url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     if (pathname === '/robots.txt') return new Response(robots, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
@@ -55,6 +58,7 @@ export default {
 
     const headers = {
       'cache-control': 'public, max-age=60',
+      'strict-transport-security': 'max-age=31536000',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin',
       // Defense in depth: rows are rendered with textContent; this also blocks framing and any off-site loads.
