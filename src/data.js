@@ -81,6 +81,8 @@ export function buildSnapshot(pages, now) {
       console.warn(`dropping row ${r.rank}: ${e.message}`);
     }
   }
+  // A few odd rows are fine; losing most of them means the upstream format changed, so keep the last good snapshot.
+  if (rows.length < clean.length / 2) throw new Error(`only ${rows.length} of ${clean.length} rows are valid`);
   return { t: now, rows };
 }
 
