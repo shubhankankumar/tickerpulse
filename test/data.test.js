@@ -46,6 +46,11 @@ test('buildSnapshot accepts a clean ranking and drops bad rows', () => {
   assert.deepEqual(s.rows.map((r) => r[1]), ['NVDA']);
 });
 
+test('buildSnapshot rejects a list whose rows are mostly invalid', () => {
+  const bad = [raw({ upvotes: '5' }), raw({ rank: 2, ticker: 'TSLA', upvotes: '5' })];
+  assert.throws(() => buildSnapshot([page(bad)], 0), /only 0 of 2/);
+});
+
 test('buildSnapshot rejects lists that shifted mid-fetch', () => {
   const d = buildSnapshot([page([raw({}), raw({ rank: 2 }), raw({ rank: 3, ticker: 'TSLA' })])], 0);
   assert.deepStrictEqual(d.rows.map((r) => [r[0], r[1]]), [[1, 'NVDA'], [2, 'TSLA']], 'a few duplicates are dropped and ranks renumbered');
